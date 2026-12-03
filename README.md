@@ -36,7 +36,7 @@ Python-Logic-Building/
 │
 └── README.md
 ```
-
+<!-- PROGRESS-START -->
 ## 📖 Learning Roadmap
 
 | No. | Topic | Status |
@@ -57,7 +57,7 @@ Python-Logic-Building/
 | 14 | File Handling | ⏳ Upcoming |
 | 15 | Advanced Python Concepts | ⏳ Upcoming |
 | 16 | Data Structures & Algorithms | ⏳ Upcoming |
-
+<!-- PROGRESS-END -->
 ## 🛠️ Tools & Technologies
 
 - **Language:** Python
