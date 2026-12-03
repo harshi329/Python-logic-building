@@ -37,12 +37,11 @@ Python-Logic-Building/
 └── README.md
 ```
 <!-- PROGRESS-START -->
-## 📖 Learning Roadmap
 
 | No. | Topic | Status |
-|---|---|---|
+|---:|---|---|
 | 01 | Introduction to Python & Basic Syntax | ✅ Completed |
-| 02 | Input, Output & Type Conversion | 🔄 Learning |
+| 02 | Input, Output & Type Conversion | 📘 Theory uploaded |
 | 03 | Conditional Statements | ⏳ Upcoming |
 | 04 | Looping Statements | ⏳ Upcoming |
 | 05 | Pattern Programming | ⏳ Upcoming |
@@ -57,6 +56,7 @@ Python-Logic-Building/
 | 14 | File Handling | ⏳ Upcoming |
 | 15 | Advanced Python Concepts | ⏳ Upcoming |
 | 16 | Data Structures & Algorithms | ⏳ Upcoming |
+
 <!-- PROGRESS-END -->
 ## 🛠️ Tools & Technologies
 
