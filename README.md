@@ -25,6 +25,18 @@ This dashboard automatically tracks my Python learning progress based on uploade
 
 <!-- DASHBOARD-START -->
 
+**Overall completion: 6% (1/16 topics)**
+
+`█░░░░░░░░░░░░░░░░░░░`
+
+| Metric | Topics |
+|---|---:|
+| ✅ Completed | 1 |
+| 🔄 In progress (one notebook uploaded) | 1 |
+| ⏳ Upcoming (no notebooks uploaded) | 14 |
+
+![Python learning progress pie chart](progress.png)
+
 <!-- DASHBOARD-END -->
 
 ## 📖 Learning Roadmap
@@ -33,8 +45,8 @@ This dashboard automatically tracks my Python learning progress based on uploade
 
 | No. | Topic | Status |
 |---:|---|---|
-| 01 | Introduction to Python & Basic Syntax | ⏳ Upcoming |
-| 02 | Input, Output & Type Conversion | ⏳ Upcoming |
+| 01 | Introduction to Python & Basic Syntax | ✅ Completed |
+| 02 | Input, Output & Type Conversion | 📘 Theory uploaded |
 | 03 | Conditional Statements | ⏳ Upcoming |
 | 04 | Looping Statements | ⏳ Upcoming |
 | 05 | Pattern Programming | ⏳ Upcoming |
