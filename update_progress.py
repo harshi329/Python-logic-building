@@ -1,14 +1,16 @@
 from __future__ import annotations
 
+from datetime import date, datetime, timedelta
 from pathlib import Path
 import re
+import subprocess
 import numpy as np
 import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap
-from matplotlib.patches import FancyBboxPatch
+from matplotlib.patches import Circle, FancyBboxPatch
 
 ROOT = Path(__file__).resolve().parent
 THEORY_DIR = ROOT / "Theory"
@@ -38,24 +40,29 @@ LESSONS: list[tuple[int, str]] = [
 PROGRESS_START, PROGRESS_END = "<!-- PROGRESS-START -->", "<!-- PROGRESS-END -->"
 DASHBOARD_START, DASHBOARD_END = "<!-- DASHBOARD-START -->", "<!-- DASHBOARD-END -->"
 
-# Gen-Z technical telemetry palette
 PALETTE = {
-    "canvas": "#060913",
-    "shell": "#0B1020",
-    "card": "#0F152A",
-    "card_alt": "#151D38",
-    "border": "#242E52",
-    "border_bright": "#364478",
+    "bg": "#070913",
+    "card": "#0E1222",
+    "card_inner": "#14192E",
+    "border": "#242C4A",
+    "border_soft": "#1D243E",
     "text": "#F8FAFC",
     "muted": "#94A3B8",
     "dim": "#64748B",
-    "track": "#1A223E",
-    "cyan": "#28E7F2",
-    "cyan_bg": "#0F313D",
+    "track": "#1F2640",
     "violet": "#9B5CFF",
-    "violet_bg": "#231B45",
-    "pink": "#FF4FD8",
-    "pink_bg": "#35173B",
+    "violet_bright": "#A855F7",
+    "violet_card": "#191330",
+    "cyan": "#28E7F2",
+    "cyan_card": "#0F1E2E",
+    "amber": "#F59E0B",
+    "amber_card": "#211A14",
+    "pink": "#EC4899",
+    "pink_card": "#251326",
+    "green": "#22C55E",
+    "green_card": "#102B22",
+    "py_blue": "#3776AB",
+    "py_yellow": "#FFD43B",
 }
 
 
@@ -113,15 +120,51 @@ def progress_counts(records: list[dict]) -> tuple[int, int, int, int]:
     return total, completed, in_progress, upcoming
 
 
-def next_focus_topic(records: list[dict]) -> str:
-    """Return a concise label for the next in-progress or upcoming topic."""
-    for r in records:
-        if bool(r["theory"]) != bool(r["practice"]):
-            return f"IN PROGRESS: {r['number']:02d} {r['title'].upper()}"
-    for r in records:
-        if not r["theory"] and not r["practice"]:
-            return f"NEXT UP: {r['number']:02d} {r['title'].upper()}"
-    return "ALL MODULES COMPLETED"
+def get_commit_dates() -> set[date]:
+    """Read unique commit dates (YYYY-MM-DD) from the local git history."""
+    try:
+        res = subprocess.run(
+            ["git", "log", "--format=%cs"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        dates: set[date] = set()
+        for line in res.stdout.splitlines():
+            line = line.strip()
+            if line:
+                dates.add(date.fromisoformat(line))
+        return dates
+    except Exception:
+        return set()
+
+
+def compute_streak(commit_dates: set[date], today: date) -> int:
+    """Compute consecutive active days ending today or yesterday."""
+    if not commit_dates:
+        return 0
+    cursor = today if today in commit_dates else (today - timedelta(days=1))
+    if cursor not in commit_dates:
+        return 0
+    streak = 0
+    while cursor in commit_dates:
+        streak += 1
+        cursor -= timedelta(days=1)
+    return streak
+
+
+def motivation_message(percent: float) -> str:
+    """Return a concise progress message based on overall completion."""
+    if percent >= 100:
+        return "Curriculum mastered! Incredible consistency"
+    if percent >= 75:
+        return "Final stretch! Keep shipping strong"
+    if percent >= 50:
+        return "Past halfway! Momentum is locked in"
+    if percent >= 25:
+        return "Solid progress! Keep building daily"
+    return "Keep going! You're just getting started"
 
 
 def build_progress_table(records: list[dict]) -> str:
@@ -143,7 +186,7 @@ def rounded_card(
     linewidth: float = 0,
     zorder: int = 2,
 ) -> FancyBboxPatch:
-    """Draw a rounded rectangle card with crisp corners."""
+    """Draw a rounded rectangle card."""
     patch = FancyBboxPatch(
         (x, y),
         w,
@@ -158,20 +201,53 @@ def rounded_card(
     return patch
 
 
-def draw_tech_grid(ax, x0: float, y0: float, x1: float, y1: float) -> None:
-    """Render a subtle dot-matrix telemetry grid inside the dashboard shell."""
-    xs = np.arange(x0, x1, 0.35)
-    ys = np.arange(y0, y1, 0.35)
-    gx, gy = np.meshgrid(xs, ys)
-    ax.scatter(
-        gx.ravel(),
-        gy.ravel(),
-        s=1.4,
-        color="#1C2545",
-        alpha=0.55,
-        linewidths=0,
-        zorder=1,
+def draw_python_emblem(ax, cx: float, cy: float, scale: float = 0.24) -> None:
+    """Draw a clean minimalist Python-inspired dual-snake emblem."""
+    # Upper-left blue half
+    rounded_card(
+        ax,
+        cx - 0.55 * scale,
+        cy + 0.04 * scale,
+        0.92 * scale,
+        0.52 * scale,
+        PALETTE["py_blue"],
+        radius=0.20 * scale,
+        zorder=6,
     )
+    rounded_card(
+        ax,
+        cx - 0.14 * scale,
+        cy + 0.30 * scale,
+        0.52 * scale,
+        0.55 * scale,
+        PALETTE["py_blue"],
+        radius=0.20 * scale,
+        zorder=6,
+    )
+    ax.add_patch(Circle((cx + 0.02 * scale, cy + 0.66 * scale), 0.07 * scale, color=PALETTE["card"], zorder=7))
+
+    # Lower-right gold half
+    rounded_card(
+        ax,
+        cx - 0.37 * scale,
+        cy - 0.56 * scale,
+        0.92 * scale,
+        0.52 * scale,
+        PALETTE["py_yellow"],
+        radius=0.20 * scale,
+        zorder=6,
+    )
+    rounded_card(
+        ax,
+        cx - 0.38 * scale,
+        cy - 0.85 * scale,
+        0.52 * scale,
+        0.55 * scale,
+        PALETTE["py_yellow"],
+        radius=0.20 * scale,
+        zorder=6,
+    )
+    ax.add_patch(Circle((cx - 0.02 * scale, cy - 0.66 * scale), 0.07 * scale, color=PALETTE["card"], zorder=7))
 
 
 def draw_gradient_bar(
@@ -183,13 +259,13 @@ def draw_gradient_bar(
     completed_ratio: float,
     in_progress_ratio: float,
 ) -> None:
-    """Draw a rounded progress bar with a cyan-violet-pink gradient fill and milestone ticks."""
+    """Draw a rounded progress bar with a violet-to-cyan gradient fill."""
     track = rounded_card(ax, x, y, w, h, PALETTE["track"], radius=h / 2, zorder=3)
 
     if completed_ratio > 0:
         fill_w = max(w * completed_ratio, h)
         cmap = LinearSegmentedColormap.from_list(
-            "genz_grad", [PALETTE["cyan"], PALETTE["violet"], PALETTE["pink"]]
+            "hub_grad", ["#7C3AED", PALETTE["violet_bright"], PALETTE["cyan"]]
         )
         grad = np.linspace(0, 1, 256).reshape(1, -1)
         im = ax.imshow(
@@ -200,111 +276,124 @@ def draw_gradient_bar(
             interpolation="bicubic",
             zorder=4,
         )
-        fill_clip = rounded_card(
-            ax, x, y, fill_w, h, "none", radius=h / 2, zorder=4
-        )
-        im.set_clip_path(fill_clip)
+        clip = rounded_card(ax, x, y, fill_w, h, "none", radius=h / 2, zorder=4)
+        im.set_clip_path(clip)
 
     if in_progress_ratio > 0:
         start_x = x + w * completed_ratio
-        prog_w = max(w * in_progress_ratio, h * 0.6)
+        prog_w = max(w * in_progress_ratio, h * 0.65)
         prog_patch = rounded_card(
             ax, start_x, y, prog_w, h, PALETTE["pink"], radius=h / 2, zorder=3.5
         )
         prog_patch.set_clip_path(track)
 
-    # Milestone tick lines & labels
-    for pct in (0, 25, 50, 75, 100):
-        tx = x + w * (pct / 100.0)
-        if 0 < pct < 100:
-            ax.plot(
-                [tx, tx],
-                [y, y + h],
-                color=PALETTE["shell"],
-                linewidth=1.0,
-                alpha=0.8,
-                zorder=5,
-            )
-        ha = "left" if pct == 0 else ("right" if pct == 100 else "center")
-        ax.text(
-            tx,
-            y - 0.17,
-            f"{pct}%",
-            color=PALETTE["dim"],
-            fontsize=7.3,
-            fontweight="bold",
-            ha=ha,
-            va="center",
-            zorder=5,
-        )
 
-
-def draw_kpi_card(
+def draw_metric_card(
     ax,
     x: float,
     y: float,
     w: float,
     h: float,
-    title: str,
-    value: int,
-    subtitle: str,
+    label_top: str,
+    label_bottom: str,
+    value_text: str,
+    unit_text: str,
     accent: str,
-    accent_bg: str,
+    bg_color: str,
+    glyph: str,
 ) -> None:
-    """Render a technical KPI metric card with top accent bar and status badge."""
+    """Render one of the 4 middle KPI cards."""
     rounded_card(
         ax,
         x,
         y,
         w,
         h,
-        PALETTE["card"],
+        bg_color,
         radius=0.14,
         edgecolor=PALETTE["border"],
         linewidth=1.0,
         zorder=2,
     )
-    # Top accent bar
-    rounded_card(ax, x + 0.16, y + h - 0.06, w - 0.32, 0.04, accent, radius=0.02, zorder=3)
-    # Status pill dot
-    ax.scatter([x + 0.24], [y + h - 0.26], s=26, color=accent, zorder=4)
+    # Icon badge
+    rounded_card(
+        ax,
+        x + 0.16,
+        y + h - 0.50,
+        0.34,
+        0.34,
+        PALETTE["card"],
+        radius=0.09,
+        edgecolor=accent,
+        linewidth=0.8,
+        zorder=3,
+    )
     ax.text(
-        x + 0.38,
-        y + h - 0.26,
-        title,
+        x + 0.33,
+        y + h - 0.33,
+        glyph,
+        color=accent,
+        fontsize=8.5,
+        fontweight="bold",
+        ha="center",
+        va="center",
+        zorder=4,
+    )
+    # Two-line label
+    ax.text(
+        x + 0.58,
+        y + h - 0.25,
+        label_top,
         color=PALETTE["muted"],
         fontsize=7.6,
         fontweight="bold",
         va="center",
         zorder=4,
     )
-    # Big tabular value
     ax.text(
-        x + 0.20,
-        y + 0.50,
-        f"{value:02d}",
+        x + 0.58,
+        y + h - 0.42,
+        label_bottom,
+        color=PALETTE["muted"],
+        fontsize=7.6,
+        fontweight="bold",
+        va="center",
+        zorder=4,
+    )
+    # Value
+    ax.text(
+        x + 0.18,
+        y + 0.32,
+        value_text,
         color=PALETTE["text"],
-        fontsize=24,
+        fontsize=21,
         fontweight="bold",
         va="center",
         zorder=4,
     )
-    # Sub-badge on bottom
-    rounded_card(ax, x + 0.18, y + 0.13, w - 0.36, 0.22, accent_bg, radius=0.07, zorder=3)
-    ax.text(
-        x + 0.26,
-        y + 0.24,
-        subtitle,
-        color=accent,
-        fontsize=7.1,
-        fontweight="bold",
-        va="center",
-        zorder=4,
-    )
+    if unit_text:
+        ax.text(
+            x + 0.72,
+            y + 0.30,
+            unit_text,
+            color=PALETTE["muted"],
+            fontsize=9.5,
+            fontweight="bold",
+            va="center",
+            zorder=4,
+        )
 
 
-def draw_module_matrix(ax, records: list[dict], x: float, y: float, w: float, h: float) -> None:
-    """Render a 16-node curriculum status strip showing each topic's completion state."""
+def draw_weekly_learning(
+    ax,
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+    today: date,
+    commit_dates: set[date],
+) -> None:
+    """Render the 'This Week's Learning' Mon-Sun tracker with dynamic dates and checkmarks."""
     rounded_card(
         ax,
         x,
@@ -312,58 +401,81 @@ def draw_module_matrix(ax, records: list[dict], x: float, y: float, w: float, h:
         w,
         h,
         PALETTE["card"],
-        radius=0.14,
+        radius=0.16,
         edgecolor=PALETTE["border"],
         linewidth=1.0,
         zorder=2,
     )
+    monday = today - timedelta(days=today.weekday())
+    sunday = monday + timedelta(days=6)
+    week_range = f"{monday.strftime('%b %d')} - {sunday.strftime('%b %d, %Y')}"
+
     ax.text(
-        x + 0.20,
-        y + h - 0.17,
-        "CURRICULUM MATRIX [01-16]",
-        color=PALETTE["muted"],
-        fontsize=7.4,
+        x + 0.24,
+        y + h - 0.26,
+        "This Week's Learning",
+        color=PALETTE["text"],
+        fontsize=11.0,
         fontweight="bold",
         va="center",
         zorder=4,
     )
     ax.text(
-        x + w - 0.20,
-        y + h - 0.17,
-        "T = THEORY   •   P = PRACTICE",
-        color=PALETTE["dim"],
-        fontsize=6.9,
+        x + w - 0.24,
+        y + h - 0.26,
+        week_range,
+        color=PALETTE["muted"],
+        fontsize=8.3,
         fontweight="bold",
         ha="right",
         va="center",
         zorder=4,
     )
 
-    n = len(records)
-    pad_x = 0.20
-    gap = 0.08
-    node_w = (w - 2 * pad_x - (n - 1) * gap) / n
-    node_h = 0.33
-    node_y = y + 0.12
+    days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    pad_x = 0.24
+    gap = 0.14
+    box_w = (w - 2 * pad_x - 6 * gap) / 7
+    box_h = 0.74
+    box_y = y + 0.18
 
-    for idx, rec in enumerate(records):
-        nx = x + pad_x + idx * (node_w + gap)
-        if rec["theory"] and rec["practice"]:
-            fill, edge, txt = PALETTE["cyan_bg"], PALETTE["cyan"], PALETTE["cyan"]
-        elif rec["theory"] or rec["practice"]:
-            fill, edge, txt = PALETTE["pink_bg"], PALETTE["pink"], PALETTE["pink"]
+    for idx, day_name in enumerate(days):
+        day_date = monday + timedelta(days=idx)
+        active = day_date in commit_dates
+        is_today = day_date == today
+        bx = x + pad_x + idx * (box_w + gap)
+
+        if active:
+            fill = PALETTE["green_card"]
+            edge = PALETTE["green"]
+            lw = 1.2
+            mark = "✓"
+            mark_color = PALETTE["green"]
         else:
-            fill, edge, txt = PALETTE["card_alt"], PALETTE["border"], PALETTE["dim"]
+            fill = PALETTE["card_inner"]
+            edge = PALETTE["violet_bright"] if is_today else PALETTE["border_soft"]
+            lw = 1.1 if is_today else 0.9
+            mark = "—"
+            mark_color = PALETTE["dim"]
 
-        rounded_card(
-            ax, nx, node_y, node_w, node_h, fill, radius=0.07, edgecolor=edge, linewidth=0.9, zorder=3
+        rounded_card(ax, bx, box_y, box_w, box_h, fill, radius=0.11, edgecolor=edge, linewidth=lw, zorder=3)
+        ax.text(
+            bx + box_w / 2,
+            box_y + box_h - 0.21,
+            day_name,
+            color=PALETTE["text"] if active or is_today else PALETTE["muted"],
+            fontsize=8.3,
+            fontweight="bold",
+            ha="center",
+            va="center",
+            zorder=4,
         )
         ax.text(
-            nx + node_w / 2,
-            node_y + node_h / 2,
-            f"{rec['number']:02d}",
-            color=txt,
-            fontsize=7.6,
+            bx + box_w / 2,
+            box_y + 0.22,
+            mark,
+            color=mark_color,
+            fontsize=12.0 if active else 10.0,
             fontweight="bold",
             ha="center",
             va="center",
@@ -372,223 +484,132 @@ def draw_module_matrix(ax, records: list[dict], x: float, y: float, w: float, h:
 
 
 def create_dashboard_chart(records: list[dict]) -> None:
-    """Generate the landscape Gen-Z technical telemetry dashboard as progress.png."""
+    """Generate the landscape Progress Hub dashboard as progress.png."""
     total, completed, in_progress, upcoming = progress_counts(records)
     percent = (completed / total * 100) if total else 0.0
+    today = datetime.now().date()
+    commit_dates = get_commit_dates()
+    streak = compute_streak(commit_dates, today)
 
     plt.rcParams["font.family"] = "DejaVu Sans"
-    fig = plt.figure(figsize=(14, 6.8), dpi=200, facecolor=PALETTE["canvas"])
+    fig = plt.figure(figsize=(13.6, 6.8), dpi=200, facecolor=PALETTE["bg"])
     ax = fig.add_axes([0, 0, 1, 1])
-    ax.set_xlim(0, 14)
+    ax.set_xlim(0, 13.6)
     ax.set_ylim(0, 6.8)
     ax.axis("off")
-    ax.set_facecolor(PALETTE["canvas"])
+    ax.set_facecolor(PALETTE["bg"])
 
-    # Outer dashboard shell
+    # Outer frame
     rounded_card(
         ax,
-        0.24,
-        0.24,
-        13.52,
-        6.32,
-        PALETTE["shell"],
-        radius=0.24,
-        edgecolor=PALETTE["border_bright"],
-        linewidth=1.15,
+        0.20,
+        0.20,
+        13.20,
+        6.40,
+        PALETTE["bg"],
+        radius=0.22,
+        edgecolor=PALETTE["border_soft"],
+        linewidth=1.0,
         zorder=1,
     )
-    draw_tech_grid(ax, 0.55, 0.55, 13.50, 6.25)
 
-    # Header section
-    ax.scatter([0.68], [6.08], s=32, color=PALETTE["cyan"], zorder=4)
+    # Header
+    ax.text(0.55, 6.24, "LEARNING DASHBOARD", color=PALETTE["muted"], fontsize=8.4, fontweight="bold", va="center")
+    ax.text(0.53, 5.84, "Python Logic Building –", color=PALETTE["text"], fontsize=20, fontweight="bold", va="center")
+    ax.text(4.42, 5.84, "Progress Hub", color=PALETTE["violet_bright"], fontsize=20, fontweight="bold", va="center")
     ax.text(
-        0.84,
-        6.08,
-        "SYS // LEARNING TELEMETRY",
-        color=PALETTE["cyan"],
-        fontsize=8.2,
-        fontweight="bold",
-        va="center",
-        zorder=4,
-    )
-    ax.text(
-        0.64,
-        5.72,
-        "PYTHON LOGIC BUILDING",
-        color=PALETTE["text"],
-        fontsize=19,
-        fontweight="bold",
-        va="center",
-        zorder=4,
-    )
-    ax.text(
-        4.60,
-        5.72,
-        "// PROGRESS HUB",
-        color=PALETTE["violet"],
-        fontsize=19,
-        fontweight="bold",
-        va="center",
-        zorder=4,
-    )
-    ax.text(
-        0.65,
-        5.38,
-        "STRUCTURED PROBLEM-SOLVING   •   THEORY + PRACTICE PIPELINE",
+        0.55,
+        5.46,
+        "Track your learning  •  Build strong logic  •  Practice consistently",
         color=PALETTE["muted"],
-        fontsize=8.2,
-        fontweight="bold",
+        fontsize=8.4,
         va="center",
-        zorder=4,
     )
 
-    # Top-right status pills
+    # Top-right date pill & status pill
+    date_label = today.strftime("%b %d, %Y")
     rounded_card(
         ax,
-        10.35,
-        5.62,
-        1.55,
-        0.44,
+        9.45,
+        5.64,
+        1.92,
+        0.46,
         PALETTE["card"],
         radius=0.12,
-        edgecolor=PALETTE["border_bright"],
-        linewidth=0.9,
+        edgecolor=PALETTE["border"],
+        linewidth=1.0,
         zorder=3,
     )
-    ax.text(
-        11.125,
-        5.84,
-        f"{total:02d} MODULES",
-        color=PALETTE["text"],
-        fontsize=8.0,
-        fontweight="bold",
-        ha="center",
-        va="center",
-        zorder=4,
-    )
+    ax.text(10.41, 5.87, date_label, color=PALETTE["text"], fontsize=8.6, fontweight="bold", ha="center", va="center", zorder=4)
 
     rounded_card(
         ax,
-        12.02,
-        5.62,
-        1.34,
-        0.44,
-        PALETTE["cyan_bg"],
+        11.52,
+        5.64,
+        1.56,
+        0.46,
+        "#7C3AED",
         radius=0.12,
-        edgecolor=PALETTE["cyan"],
-        linewidth=0.9,
+        edgecolor=PALETTE["violet_bright"],
+        linewidth=1.0,
         zorder=3,
     )
-    ax.text(
-        12.69,
-        5.84,
-        "● ACTIVE",
-        color=PALETTE["cyan"],
-        fontsize=8.0,
-        fontweight="bold",
-        ha="center",
-        va="center",
-        zorder=4,
-    )
+    ax.text(12.30, 5.87, "● Auto-Synced", color=PALETTE["text"], fontsize=8.4, fontweight="bold", ha="center", va="center", zorder=4)
 
-    # Header divider
-    ax.plot([0.64, 3.2], [5.14, 5.14], color=PALETTE["cyan"], linewidth=2.0, solid_capstyle="round", zorder=3)
-    ax.plot([3.26, 4.6], [5.14, 5.14], color=PALETTE["violet"], linewidth=2.0, solid_capstyle="round", zorder=3)
-    ax.plot([4.66, 13.36], [5.14, 5.14], color=PALETTE["border"], linewidth=1.0, zorder=3)
-
-    # Left column card: Progress Ring
+    # Left Card: Overall Progress
     rounded_card(
         ax,
-        0.64,
-        0.92,
-        3.62,
-        3.98,
+        0.55,
+        0.52,
+        3.50,
+        4.60,
         PALETTE["card"],
         radius=0.18,
         edgecolor=PALETTE["border"],
         linewidth=1.0,
         zorder=2,
     )
-    ax.text(
-        2.45,
-        4.60,
-        "OVERALL COMPLETION",
-        color=PALETTE["muted"],
-        fontsize=8.0,
-        fontweight="bold",
-        ha="center",
-        va="center",
-        zorder=4,
-    )
+    ax.text(0.82, 4.78, "Overall Progress", color=PALETTE["text"], fontsize=12.2, fontweight="bold", va="center", zorder=4)
 
-    # Donut axes positioned inside left card
-    donut_ax = fig.add_axes([0.075, 0.245, 0.20, 0.39])
+    donut_ax = fig.add_axes([0.055, 0.21, 0.228, 0.45])
     donut_ax.set_facecolor(PALETTE["card"])
     values = [completed, in_progress, upcoming]
-    colors = [PALETTE["cyan"], PALETTE["pink"], PALETTE["track"]]
+    colors = [PALETTE["violet_bright"], PALETTE["pink"], PALETTE["track"]]
     if sum(values):
         donut_ax.pie(
             values,
             colors=colors,
             startangle=90,
             counterclock=False,
-            wedgeprops={"width": 0.23, "edgecolor": PALETTE["card"], "linewidth": 2.5},
+            wedgeprops={"width": 0.19, "edgecolor": PALETTE["card"], "linewidth": 2.0},
         )
     else:
-        donut_ax.pie(
-            [1],
-            colors=[PALETTE["track"]],
-            wedgeprops={"width": 0.23, "edgecolor": PALETTE["card"], "linewidth": 2.5},
-        )
-    donut_ax.text(
-        0,
-        0.10,
-        f"{round(percent + 1e-9, 1):.1f}%",
-        ha="center",
-        va="center",
-        fontsize=21,
-        fontweight="bold",
-        color=PALETTE["text"],
-    )
-    donut_ax.text(
-        0,
-        -0.17,
-        "COMPLETE",
-        ha="center",
-        va="center",
-        fontsize=7.6,
-        fontweight="bold",
-        color=PALETTE["cyan"],
-    )
-    donut_ax.text(
-        0,
-        -0.36,
-        f"{completed}/{total} TOPICS",
-        ha="center",
-        va="center",
-        fontsize=6.8,
-        fontweight="bold",
-        color=PALETTE["dim"],
-    )
+        donut_ax.pie([1], colors=[PALETTE["track"]], wedgeprops={"width": 0.19, "edgecolor": PALETTE["card"], "linewidth": 2.0})
     donut_ax.set(aspect="equal")
     donut_ax.axis("off")
 
-    # Legend cleanly inside bottom of left card
-    legend_items = [
-        (PALETTE["cyan"], "Done"),
-        (PALETTE["pink"], "Active"),
-        (PALETTE["track"], "Queued"),
-    ]
-    for (col, lbl), lx in zip(legend_items, [1.00, 2.05, 3.10]):
-        ax.scatter([lx], [1.26], s=32, color=col, edgecolors=PALETTE["border_bright"], linewidths=0.5, zorder=4)
-        ax.text(lx + 0.12, 1.26, lbl, color=PALETTE["muted"], fontsize=7.6, fontweight="bold", va="center", zorder=4)
+    # Python emblem & center stats inside donut
+    draw_python_emblem(ax, 2.30, 3.38, scale=0.24)
+    ax.text(2.30, 2.86, f"{round(percent + 1e-9, 1):.1f}%", color=PALETTE["text"], fontsize=20.5, fontweight="bold", ha="center", va="center", zorder=6)
+    ax.text(2.30, 2.52, "Completed", color=PALETTE["muted"], fontsize=8.6, ha="center", va="center", zorder=6)
+    ax.text(2.30, 2.28, f"{completed} of {total} Lessons", color=PALETTE["dim"], fontsize=7.8, ha="center", va="center", zorder=6)
 
-    # Right top card: Execution Progress & Gradient Bar
+    # Legend inside left card
+    legend_items = [
+        (PALETTE["violet_bright"], f"Completed ({completed})", 0.88),
+        (PALETTE["pink"], f"Active ({in_progress})", 1.98),
+        (PALETTE["track"], f"Remaining ({upcoming})", 2.94),
+    ]
+    for col, lbl, lx in legend_items:
+        ax.scatter([lx], [0.95], s=30, color=col, edgecolors=PALETTE["border"], linewidths=0.5, zorder=4)
+        ax.text(lx + 0.09, 0.95, lbl, color=PALETTE["muted"], fontsize=7.1, fontweight="bold", va="center", zorder=4)
+
+    # Right Top Card: Learning Progress
     rounded_card(
         ax,
-        4.52,
-        3.40,
-        8.84,
+        4.32,
+        3.62,
+        8.76,
         1.50,
         PALETTE["card"],
         radius=0.16,
@@ -596,108 +617,51 @@ def create_dashboard_chart(records: list[dict]) -> None:
         linewidth=1.0,
         zorder=2,
     )
+    ax.text(4.56, 4.82, "Learning Progress", color=PALETTE["text"], fontsize=11.5, fontweight="bold", va="center", zorder=4)
     ax.text(
-        4.76,
-        4.64,
-        "EXECUTION MILESTONE",
-        color=PALETTE["cyan"],
-        fontsize=7.8,
-        fontweight="bold",
-        va="center",
-        zorder=4,
-    )
-    ax.text(
-        13.12,
-        4.64,
-        next_focus_topic(records),
-        color=PALETTE["violet"],
-        fontsize=7.5,
+        12.84,
+        4.82,
+        motivation_message(percent),
+        color=PALETTE["violet_bright"],
+        fontsize=8.3,
         fontweight="bold",
         ha="right",
         va="center",
         zorder=4,
     )
-
-    ax.text(
-        4.74,
-        4.20,
-        f"{completed:02d}",
-        color=PALETTE["text"],
-        fontsize=28,
-        fontweight="bold",
-        va="center",
-        zorder=4,
-    )
-    ax.text(
-        5.42,
-        4.17,
-        f"/ {total:02d}",
-        color=PALETTE["dim"],
-        fontsize=17,
-        fontweight="bold",
-        va="center",
-        zorder=4,
-    )
-    ax.text(
-        6.22,
-        4.18,
-        "TOPICS MASTERED",
-        color=PALETTE["muted"],
-        fontsize=8.6,
-        fontweight="bold",
-        va="center",
-        zorder=4,
-    )
+    ax.text(4.56, 4.34, f"{completed:02d}", color=PALETTE["text"], fontsize=20, fontweight="bold", va="center", zorder=4)
+    ax.text(5.06, 4.32, f"/ {total:02d}", color=PALETTE["muted"], fontsize=11.5, fontweight="bold", va="center", zorder=4)
+    ax.text(5.68, 4.32, "Lessons Completed", color=PALETTE["muted"], fontsize=8.8, va="center", zorder=4)
+    ax.text(12.84, 4.32, f"{round(percent + 1e-9, 1):.1f}%", color=PALETTE["text"], fontsize=9.6, fontweight="bold", ha="right", va="center", zorder=4)
 
     draw_gradient_bar(
         ax,
-        x=4.76,
-        y=3.74,
-        w=8.36,
-        h=0.20,
+        x=4.56,
+        y=3.88,
+        w=8.28,
+        h=0.22,
         completed_ratio=(completed / total) if total else 0.0,
         in_progress_ratio=(in_progress / total) if total else 0.0,
     )
 
-    # Right middle: 3 KPI metric cards
-    kpi_specs = [
-        ("COMPLETED", completed, "Theory + Practice", PALETTE["cyan"], PALETTE["cyan_bg"]),
-        ("IN PROGRESS", in_progress, "Single Notebook", PALETTE["pink"], PALETTE["pink_bg"]),
-        ("UPCOMING", upcoming, "Queued Modules", PALETTE["violet"], PALETTE["violet_bg"]),
+    # Right Middle: 4 Metric Cards
+    streak_unit = "Day" if streak == 1 else "Days"
+    cards = [
+        ("Lessons", "Completed", f"{completed:02d}", "", PALETTE["violet_bright"], PALETTE["violet_card"], "✓"),
+        ("In", "Progress", f"{in_progress:02d}", "", PALETTE["cyan"], PALETTE["cyan_card"], "</>"),
+        ("Upcoming", "Lessons", f"{upcoming:02d}", "", PALETTE["amber"], PALETTE["amber_card"], "◷"),
+        ("Current", "Streak", f"{streak:02d}", streak_unit, PALETTE["pink"], PALETTE["pink_card"], "★"),
     ]
-    card_w = 2.78
-    card_gap = 0.25
-    for idx, (title, val, sub, acc, acc_bg) in enumerate(kpi_specs):
-        cx = 4.52 + idx * (card_w + card_gap)
-        draw_kpi_card(ax, cx, 1.88, card_w, 1.32, title, val, sub, acc, acc_bg)
+    cw = 2.04
+    cgap = 0.20
+    for idx, (t1, t2, val, unit, acc, bgc, glyph) in enumerate(cards):
+        cx = 4.32 + idx * (cw + cgap)
+        draw_metric_card(ax, cx, 2.04, cw, 1.38, t1, t2, val, unit, acc, bgc, glyph)
 
-    # Right bottom: 16-Module Status Matrix
-    draw_module_matrix(ax, records, 4.52, 0.92, 8.84, 0.78)
+    # Right Bottom: This Week's Learning
+    draw_weekly_learning(ax, 4.32, 0.52, 8.76, 1.34, today, commit_dates)
 
-    # Footer bar
-    ax.text(
-        0.64,
-        0.54,
-        "AUTO-TRACKED FROM THEORY/ & PRACTICE/ NOTEBOOKS",
-        color=PALETTE["dim"],
-        fontsize=7.4,
-        fontweight="bold",
-        va="center",
-        zorder=4,
-    )
-    ax.text(
-        13.36,
-        0.54,
-        "GITHUB ACTIONS  •  MATPLOTLIB TELEMETRY",
-        color=PALETTE["dim"],
-        fontsize=7.4,
-        fontweight="bold",
-        ha="right",
-        va="center",
-        zorder=4,
-    )
-
-    fig.savefig(CHART, dpi=200, facecolor=PALETTE["canvas"], bbox_inches="tight", pad_inches=0.04)
+    fig.savefig(CHART, dpi=200, facecolor=PALETTE["bg"], bbox_inches="tight", pad_inches=0.04)
     plt.close(fig)
 
 

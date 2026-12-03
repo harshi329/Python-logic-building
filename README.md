@@ -32,8 +32,8 @@ This dashboard automatically tracks my Python learning progress based on uploade
 | Metric | Topics |
 |---|---:|
 | ✅ Completed | 2 |
-| 🔄 In progress | 0 |
-| ⏳ Upcoming | 14 |
+| 🔄 In progress | 1 |
+| ⏳ Upcoming | 13 |
 
 <!-- DASHBOARD-END -->
 
@@ -45,7 +45,7 @@ This dashboard automatically tracks my Python learning progress based on uploade
 |---:|---|---|
 | 01 | Introduction to Python & Basic Syntax | ✅ Completed |
 | 02 | Input, Output & Type Conversion | ✅ Completed |
-| 03 | Conditional Statements | ⏳ Upcoming |
+| 03 | Conditional Statements | 📘 Theory uploaded |
 | 04 | Looping Statements | ⏳ Upcoming |
 | 05 | Pattern Programming | ⏳ Upcoming |
 | 06 | Strings | ⏳ Upcoming |
