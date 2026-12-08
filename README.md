@@ -27,12 +27,12 @@ This dashboard automatically tracks my Python learning progress based on uploade
 
 ![Python Learning Dashboard](progress.png)
 
-**Overall completion: 12.5% (2/16 topics)**
+**Overall completion: 18.8% (3/16 topics)**
 
 | Metric | Topics |
 |---|---:|
-| ✅ Completed | 2 |
-| 🔄 In progress | 1 |
+| ✅ Completed | 3 |
+| 🔄 In progress | 0 |
 | ⏳ Upcoming | 13 |
 
 <!-- DASHBOARD-END -->
@@ -45,7 +45,7 @@ This dashboard automatically tracks my Python learning progress based on uploade
 |---:|---|---|
 | 01 | Introduction to Python & Basic Syntax | ✅ Completed |
 | 02 | Input, Output & Type Conversion | ✅ Completed |
-| 03 | Conditional Statements | 📘 Theory uploaded |
+| 03 | Conditional Statements | ✅ Completed |
 | 04 | Looping Statements | ⏳ Upcoming |
 | 05 | Pattern Programming | ⏳ Upcoming |
 | 06 | Strings | ⏳ Upcoming |
